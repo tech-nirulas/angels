@@ -123,7 +123,7 @@ export default function Navbar() {
             >
               <Box sx={{ display: "flex", alignItems: "baseline", gap: 0.5 }}>
                 <Link href="/">
-                  <Box sx={{ position: "relative", width: 240, height: 46 }}>
+                  <Box sx={{ position: "relative", width: { xs: 150, sm: 190, md: 240 }, height: 46 }}>
                     <Image
                       src="/assets/logo/angels_header_logo.svg"
                       alt="Angels in my Kitchen Logo"
@@ -232,13 +232,16 @@ export default function Navbar() {
             </Box>
 
             {/* Mobile menu */}
-            <IconButton
-      aria-label="Open navigation menu"
-              sx={{ display: { md: "none" }, color: theme.palette.primary.main }}
-              onClick={() => setDrawerOpen(true)}
-            >
-              <MenuIcon />
-            </IconButton>
+            <Box sx={{ display: { xs: "flex", md: "none" }, alignItems: "center", ml: 1 }}>
+              <CartBadge />
+              <IconButton
+                aria-label="Open navigation menu"
+                sx={{ color: theme.palette.primary.main }}
+                onClick={() => setDrawerOpen(true)}
+              >
+                <MenuIcon />
+              </IconButton>
+            </Box>
           </Toolbar>
         </Container>
       </AppBar>
