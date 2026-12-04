@@ -37,6 +37,7 @@ export interface Product {
   rating: string;
   totalReviews: number;
   featured: boolean;
+  trending: boolean;
   bestSeller: boolean;
   newArrival: boolean;
   recommended: boolean;

@@ -1,5 +1,11 @@
 # Angels Consumer Web App — Development Log
 
+## [2026-12-04] Feature: Homepage Trending and Best Sellers Collections
+- Added Trending and Best Sellers sections after Featured on the home page. Both display up to eight active flagged products using the shared product cards, detail modal, loading placeholders, and cart interactions.
+- Added public product queries backed by `trending` and existing `bestSeller` flags; new Trending flag defaults to false through a Prisma migration.
+- Added the Trending merchandising control to AIMK Admin product forms and updated the storefront architecture notes.
+- Verification: Prisma client generation, backend build, and Angels type check passed. AIMK Admin type check still reports existing errors in unrelated form and application code; no errors were reported on the changed interface or validator.
+
 ## [2026-11-18] Maintenance: SeaweedFS Media Storage Recovery & Image Verification
 - Investigated and resolved category circle avatars (Cookies, Cakes, Classic Pastries) failing to load on homepage.
 - Verified SeaweedFS S3 storage restored; all 10 active category avatars and 88 menu product images now return HTTP 200 OK.

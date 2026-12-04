@@ -105,6 +105,22 @@ export const productsEndpoints = (builder: EndpointDefinitions) => ({
         : undefined,
     }),
   }),
+  getTrendingProducts: builder.query<GetProductsResponse, Parameters | void | null>({
+    query: (params) => ({
+      url: "product/trending",
+      method: "GET",
+      params: params?.isActive !== undefined ? { isActive: params.isActive } : undefined,
+    }),
+    providesTags: ["Product"],
+  }),
+  getBestSellerProducts: builder.query<GetProductsResponse, Parameters | void | null>({
+    query: (params) => ({
+      url: "product/best-sellers",
+      method: "GET",
+      params: params?.isActive !== undefined ? { isActive: params.isActive } : undefined,
+    }),
+    providesTags: ["Product"],
+  }),
   getFeaturedProductsPaginated: builder.query<PaginatedProductsResponse, Parameters>({
     query: (params) => ({
       url: `product/featured/paginated`,

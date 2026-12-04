@@ -26,6 +26,8 @@ export const {
   useLazyGetProductsByCategoryQuery,
   useGetFeaturedProductsPaginatedQuery,
   useGetFeaturedProductsQuery,
+  useGetTrendingProductsQuery,
+  useGetBestSellerProductsQuery,
   useLazyGetFeaturedProductsPaginatedQuery,
   useLazyGetFeaturedProductsQuery,
 } = productApiService;

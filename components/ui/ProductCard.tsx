@@ -205,6 +205,19 @@ export default function ProductCard({ product, onClick }: ProductCardProps) {
               }}
             />
           )}
+          {product.trending && (
+            <Chip
+              label="Trending"
+              size="small"
+              sx={{
+                bgcolor: theme.palette.secondary.main,
+                color: "white",
+                fontWeight: 700,
+                fontSize: "0.62rem",
+                height: 20,
+              }}
+            />
+          )}
           {product.recommended && (
             <Chip
               label="Recommended"

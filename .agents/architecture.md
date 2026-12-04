@@ -22,7 +22,7 @@ angels/
 │   ├── 3d/                   # Three.js interactive components (CakeScene.tsx)
 │   ├── common/               # General UI: header, footer, loaders
 │   ├── layout/               # Shell structures (Navbar, MobileNavigation)
-│   ├── sections/             # Home section layouts (Hero, Featured, CategoryList)
+│   ├── sections/             # Home layouts (Hero, Featured, Trending, Best Sellers, Categories)
 │   └── ui/                   # Reusable atomic elements (Buttons, Inputs, Cards)
 ├── features/                 # Redux Slices, RTK Query API Services, and feature logic
 │   ├── auth/                 # Authentication slice (authSlice) and API (authApiService)
@@ -50,6 +50,11 @@ angels/
 - **Material-UI (MUI)**: Custom theme variables for warm, premium bakery color palettes (pinks, creams, dark brown highlights).
 - **Tailwind CSS v4**: Utility layout spacing.
 - **Framer Motion & GSAP**: Scroll-triggered animations, page transitions, and card hover scaling effects.
+
+### Homepage Merchandising Collections
+- `app/page.tsx` composes the homepage sections in display order; product collections use RTK Query hooks from `features/products/productApiService.ts`.
+- `FeaturedSection` uses the featured-products endpoint. `TrendingSection` and `BestSellersSection` use their corresponding product endpoints and share `MerchandisingProductsSection` for cards, loading placeholders, modal details, and cart interactions.
+- Trending is selected with the product `trending` flag; Best Sellers uses the existing `bestSeller` flag. Both are managed from product merchandising controls in AIMK Admin.
 
 ### Address & Maps Integration
 - Uses `@react-google-maps/api` to render address pins and location autocomplete.
