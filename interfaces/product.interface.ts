@@ -2,7 +2,10 @@ import { Category } from "./category.interface";
 import { Media } from "./media.interface";
 import { Root, RootPaginate } from "./root.interface";
 
+import type { PurchaseAvailability } from "@/utils/scheduledDelivery";
+
 export interface Product {
+  availability?: PurchaseAvailability;
   id: string;
   sku: string;
   name: string;
@@ -75,6 +78,7 @@ export interface Count {
 }
 
 export interface ProductVariant {
+  availability?: PurchaseAvailability;
   id: string;
   productId: string;
   sku: string;

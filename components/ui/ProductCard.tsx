@@ -1,5 +1,7 @@
 "use client";
 
+import { canPurchase } from "@/utils/scheduledDelivery";
+
 import AddToCartButton from "@/components/ui/AddToCart";
 import DietaryBadge from "@/components/common/DietaryBadge";
 import { Product } from "@/interfaces/product.interface";
@@ -50,7 +52,11 @@ export default function ProductCard({ product, onClick }: ProductCardProps) {
     setImgError(false);
   }, [product]);
 
-  const isOutOfStock = !product.inStock;
+  const purchasableVariants = product.variants?.filter(canPurchase) ?? [];
+  const isOutOfStock = product.variants?.length ? !purchasableVariants.length : !canPurchase(product);
+  const preorderItems = product.variants?.length ? purchasableVariants : [product];
+  const preorderOnly = preorderItems.length > 0 && preorderItems.every((item) => item.availability?.preorderOnly);
+  const leadDays = Math.min(...preorderItems.map((item) => item.availability?.leadDays ?? 2));
 
   const hasVariants = Boolean(product.variants && product.variants.length > 0);
   const minVariantPrice = useMemo(() => {
@@ -272,6 +278,10 @@ export default function ProductCard({ product, onClick }: ProductCardProps) {
           )}
         </Box>
 
+        {preorderOnly && !isOutOfStock && (
+          <Chip size="small" label={`Preorder only · ${leadDays}+ days`}
+            sx={{ position: "absolute", bottom: 12, left: 12, zIndex: 1, bgcolor: "background.paper" }} />
+        )}
         {isOutOfStock && (
           <Box
             sx={{

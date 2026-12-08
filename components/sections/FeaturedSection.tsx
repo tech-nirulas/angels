@@ -359,6 +359,7 @@ export default function FeaturedSection() {
           basePrice: Number(product.basePrice),
           gstRate: product.gstRate,
           inStock: product.inStock,
+          availability: product.variants?.length ? undefined : product.availability,
           mainImage: product.mainImage ?? product.thumbnail,
         },
       };

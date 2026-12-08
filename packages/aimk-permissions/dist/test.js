@@ -42,6 +42,9 @@ check('sanitize handles non-array', (0, permissions_1.sanitizePermissions)('nope
 console.log('\nmodule registry');
 check('registry is non-empty', modules_1.MODULE_REGISTRY.length > 0);
 check('registry loads without throwing (integrity asserted)', true);
+check('delivery zones require their own read permission', (0, modules_1.getModuleByPath)('/admin/delivery-zones')?.requiredPermission === permissions_1.PERMISSIONS.DELIVERY_ZONE.READ &&
+    (0, modules_1.getVisibleSidebarModules)([permissions_1.PERMISSIONS.DELIVERY_ZONE.READ]).some((module) => module.key === 'delivery-zones') &&
+    !(0, modules_1.getVisibleSidebarModules)([permissions_1.PERMISSIONS.ORDER.READ]).some((module) => module.key === 'delivery-zones'));
 check('modifiers module exists', modules_1.MODULE_REGISTRY.some((m) => m.path === '/admin/modifiers'));
 check('wildcard sees every module', (0, modules_1.getVisibleSidebarModules)(['*']).length === modules_1.MODULE_REGISTRY.length);
 check('empty permissions sees nothing', (0, modules_1.getVisibleSidebarModules)([]).length === 0);

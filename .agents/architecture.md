@@ -182,3 +182,8 @@ sequenceDiagram
 - **Refresh Token**: Stored as a high-entropy string in LocalStorage.
 - **Automatic RTR**: All RTK Query API slices (`authApiService`, `userApiService`, etc.) use a unified `baseQueryWithReauth` wrapper. When a query fails with `401 Unauthorized` (indicating access token expiry), it automatically fires a POST request to `/auth/refresh` using the `refreshToken`, rotates both tokens in storage, updates the Redux store, and transparently retries the failed request.
 
+## Now and Later checkout
+
+The delivery confirmation dialog can quote available IST dates for the current cart and address. A preorder-only product or variant requires Later, and customers use Razorpay to confirm the booking. Product cards, variant selection and cart lines display the purchase restriction from the API. The cart checks catalogue availability for older guest lines without a saved policy, and My Orders displays the delivery date. The customer can request changes through the order support flow.
+
+The desktop and mobile headers provide a pincode checker backed by Delivery Zones. Address entry and cart checkout show the same coverage status for the selected pincode. The chosen pincode is kept for the current browser tab, while checkout validates the actual delivery address on the server.

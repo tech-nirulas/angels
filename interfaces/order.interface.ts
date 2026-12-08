@@ -54,6 +54,8 @@ export interface Order {
   paymentMethod: string;
   status: string;
   bakingStatus?: string;
+  scheduledDeliveryDate?: string | null;
+  scheduleRefundPending?: boolean;
   subtotal: number | string;
   discountTotal?: number | string;
   deliveryFee: number | string;

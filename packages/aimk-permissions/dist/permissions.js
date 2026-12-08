@@ -31,7 +31,7 @@ exports.PERMISSIONS = {
  * no MODULE_REGISTRY entry. They are still grantable in the permission editor and enforced by the
  * backend guard. Keep this list in sync if an admin page is ever added for them.
  */
-exports.API_ONLY_SUBJECTS = ['delivery-zone', 'serviceable-area'];
+exports.API_ONLY_SUBJECTS = ['serviceable-area'];
 function titleCase(value) {
     return value
         .split('-')

@@ -11,6 +11,8 @@ export const orderApiService = createApi({
 
 export const {
   useCreateOrderMutation,
+  useGetScheduledAvailabilityQuery,
+  useAbandonScheduledCheckoutMutation,
   usePreviewOrderMutation,
   useVerifyPaymentMutation,
   useGetOrdersQuery,

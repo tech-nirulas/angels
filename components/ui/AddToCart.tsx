@@ -1,6 +1,8 @@
 // components/ui/AddToCartButton.tsx
 "use client";
 
+import { canPurchase } from "@/utils/scheduledDelivery";
+
 import {
   useAddToCartMutation,
   useGetCartQuery,
@@ -69,6 +71,7 @@ export default function AddToCartButton({ item, onCustomise }: AddToCartButtonPr
               discountedPrice: item.discountedPrice ? Number(item.discountedPrice) : undefined,
               discountPct: item.discountPct ?? null,
               inStock: item.inStock ?? true,
+              availability: item.availability,
               mainImage: item.mainImage ?? null,
             },
           })
@@ -102,7 +105,8 @@ export default function AddToCartButton({ item, onCustomise }: AddToCartButtonPr
     [dispatch, isAuthenticated, quantity, item.id, updateCartQuantity, removeFromCart]
   );
 
-  if (item.inStock === false) {
+  const purchasable = item.variants?.length ? item.variants.some(canPurchase) : canPurchase(item);
+  if (!purchasable) {
     return (
       <Button
         fullWidth
@@ -110,7 +114,7 @@ export default function AddToCartButton({ item, onCustomise }: AddToCartButtonPr
         disabled
         sx={{ borderRadius: 2, py: 1, backgroundColor: theme.palette.grey[400] }}
       >
-        Out of Stock
+        {item.availability?.preorderOnly ? "Preorders paused" : "Out of Stock"}
       </Button>
     );
   }
@@ -221,7 +225,7 @@ export default function AddToCartButton({ item, onCustomise }: AddToCartButtonPr
       disabled={isAdding}
       sx={{ borderRadius: 2, py: 1 }}
     >
-      {isAdding ? <CircularProgress size={20} sx={{ color: "white" }} /> : "Add to Cart"}
+      {isAdding ? <CircularProgress size={20} sx={{ color: "white" }} /> : item.availability?.preorderOnly ? "Preorder" : "Add to Cart"}
     </Button>
   );
 }

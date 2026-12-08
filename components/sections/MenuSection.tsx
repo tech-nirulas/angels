@@ -112,6 +112,7 @@ export default function MenuSection() {
               description: product.shortDescription || "",
               basePrice: Number(product.basePrice),
               inStock: product.inStock,
+              availability: product.variants?.length ? undefined : product.availability,
               mainImage: product.mainImage ?? product.thumbnail,
             },
           })

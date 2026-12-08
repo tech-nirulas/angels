@@ -22,6 +22,7 @@ export interface SelectedModifierSnapshot {
 export interface CartItem {
   id: string;
   productId: string;
+  availability?: import("@/utils/scheduledDelivery").PurchaseAvailability;
   variantId?: string | null;
   configurationHash?: string;
   selectedVariant?: SelectedVariantSnapshot | null;
@@ -41,6 +42,7 @@ export interface CartItem {
     discountedPrice?: number;
     discountPct?: number | null;
     inStock: boolean;
+    availability?: import("@/utils/scheduledDelivery").PurchaseAvailability;
     /** cart.service includes a trimmed {id,name,slug} category on each item's product. */
     category?: { id: string; name: string; slug: string } | null;
     mainImage?: { url?: string; key?: string } | null;
@@ -77,6 +79,7 @@ function loadGuestCart(): CartItem[] {
       return {
         id: item.id || `temp-${configHash}-${Math.random()}`,
         productId: item.productId,
+        availability: item.availability,
         variantId: item.variantId || null,
         configurationHash: configHash,
         selectedVariant: item.selectedVariant || null,
@@ -110,6 +113,7 @@ function saveGuestCart(items: CartItem[]) {
     const simple = items.map((item) => ({
       id: item.id,
       productId: item.productId,
+      availability: item.availability,
       variantId: item.variantId,
       configurationHash: item.configurationHash,
       selectedVariant: item.selectedVariant,
@@ -229,6 +233,7 @@ const cartSlice = createSlice({
 
       if (existing) {
         existing.quantity += quantity;
+        existing.availability = product.availability;
         const existingHasVariant = Boolean(existing.variantId || existing.selectedVariant);
         const existingEffective =
           !existingHasVariant &&
@@ -243,6 +248,7 @@ const cartSlice = createSlice({
         state.guestItems.push({
           id: `temp-${configHash}-${Date.now()}`,
           productId,
+          availability: product.availability,
           variantId: variantId || null,
           configurationHash: configHash,
           selectedVariant: selectedVariant ?? null,

@@ -63,6 +63,7 @@ export default function MerchandisingProductsSection({
               basePrice: Number(product.basePrice),
               gstRate: product.gstRate,
               inStock: product.inStock,
+              availability: product.variants?.length ? undefined : product.availability,
               mainImage: product.mainImage ?? product.thumbnail,
             },
           }),

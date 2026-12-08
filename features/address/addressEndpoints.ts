@@ -11,7 +11,16 @@ import { Root } from "@/interfaces/root.interface";
 
 type Builder = EndpointBuilder<any, any, any>;
 
+export type DeliveryCoverage = {
+  pincode: string;
+  status: "pending" | "available" | "unavailable";
+};
+
 export const addressEndpoints = (builder: Builder) => ({
+  getDeliveryCoverage: builder.query<{ data: DeliveryCoverage }, string>({
+    query: (pincode) => ({ url: "delivery-zone/check", params: { pincode } }),
+  }),
+
   getAddresses: builder.query<GetAllAddressesResponse, void>({
     query: () => ({ url: "address", method: "GET" }),
     providesTags: ["Address"],

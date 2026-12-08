@@ -25,6 +25,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import CartBadge from "../ui/CartBadge";
+import DeliveryPincodeButton from "./DeliveryPincodeButton";
 
 const NAV_LINKS = [
   { label: "Home", href: "/" },
@@ -136,6 +137,8 @@ export default function Navbar() {
                 </Link>
               </Box>
             </motion.div>
+
+            <DeliveryPincodeButton />
 
             {/* Desktop nav */}
             <Box

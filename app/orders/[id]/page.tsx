@@ -46,6 +46,7 @@ import { motion } from "framer-motion";
 import Image from "next/image";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
+import { formatScheduledDate } from "@/utils/scheduledDelivery";
 import { getOrderStatusConfig } from "@/utils/orderStatus";
 
 
@@ -393,7 +394,7 @@ export default function OrderDetailPage() {
   const orderId = params.id as string;
   const isAuthenticated = useAppSelector((s) => s.auth.isAuthenticated);
 
-  const { data, isLoading, refetch } = useGetOrderQuery({ id: orderId }, { skip: !isAuthenticated });
+  const { data, isLoading, refetch } = useGetOrderQuery({ id: orderId }, { skip: !isAuthenticated, pollingInterval: 15_000 });
   const order = data?.data ?? data;
 
   // const [cancelOrder, { isLoading: isCancelling }] = useCancelOrderMutation();
@@ -434,9 +435,9 @@ export default function OrderDetailPage() {
     }
   };
 
-  const canCancel = order && ["pending", "confirmed"].includes(order.status);
+  const canCancel = order && !order.scheduledDeliveryDate && ["pending", "confirmed"].includes(order.status);
   const canReview = order && order.status === "delivered";
-  const canComplain = order && !["pending", "payment_failed"].includes(order.status);
+  const canComplain = order && (Boolean(order.scheduledDeliveryDate) || !["pending", "payment_failed"].includes(order.status));
 
   const payment = order?.payments?.[0];
 
@@ -485,9 +486,17 @@ export default function OrderDetailPage() {
                   <Typography variant="body2" sx={{ color: theme.palette.text.secondary }}>
                     Placed on {new Date(order.placedAt).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })}
                   </Typography>
+                  {order.scheduledDeliveryDate && (
+                    <Typography variant="body2" sx={{ fontWeight: 700, mt: 0.5 }}>
+                      {order.status === "pending" ? "Requested delivery" : "Scheduled delivery"} · {formatScheduledDate(order.scheduledDeliveryDate)}
+                    </Typography>
+                  )}
+                  {order.scheduleRefundPending && (
+                    <Typography variant="body2" color="text.secondary">Refund pending</Typography>
+                  )}
                 </Box>
                 <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, flexWrap: "wrap" }}>
-                  <Chip label={cfg.label} sx={{ bgcolor: cfg.bg, color: cfg.color, fontWeight: 700, border: `1px solid ${cfg.color}30` }} />
+                  <Chip label={order.scheduledDeliveryDate && order.status === "pending" ? "Awaiting payment" : cfg.label} sx={{ bgcolor: cfg.bg, color: cfg.color, fontWeight: 700, border: `1px solid ${cfg.color}30` }} />
                   {canCancel && (
                     <Button
                       variant="outlined"

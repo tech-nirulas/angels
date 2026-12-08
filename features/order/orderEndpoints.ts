@@ -1,9 +1,28 @@
+import { cartApiService } from "@/features/cart/cartApiService";
 import { Parameters } from "@/interfaces/parameters.interface";
 import { EndpointBuilder } from "@reduxjs/toolkit/query/react";
 
 type EndpointDefinitions = EndpointBuilder<any, any, any>;
 
+export interface ScheduledAvailability {
+  enabled: boolean;
+  dates: string[];
+  requiresLater: string[];
+  unavailableLater: string[];
+  reason?: string;
+  activeHold?: { date: string; idempotencyKey: string; grandTotal: number; deliveryFee: number; subtotal: number; gstAmount: number; promoDiscount: number; promoCode: string | null };
+}
+
 export const orderEndpoints = (builder: EndpointDefinitions) => ({
+  getScheduledAvailability: builder.query<{ data: ScheduledAvailability }, string | null>({
+    query: (deliveryAddressId) => ({
+      url: "order/scheduled-availability",
+      params: deliveryAddressId ? { deliveryAddressId } : undefined,
+    }),
+  }),
+  abandonScheduledCheckout: builder.mutation<void, string>({
+    query: (idempotencyKey) => ({ url: "order/scheduled-checkout/abandon", method: "POST", body: { idempotencyKey } }),
+  }),
   createOrder: builder.mutation<
     any,
     {
@@ -11,6 +30,9 @@ export const orderEndpoints = (builder: EndpointDefinitions) => ({
       deliveryAddressId: string;
       promoCode?: string;
       paymentMethod?: string;
+      storefront?: "angels";
+      scheduledDeliveryDate?: string;
+      expectedTotalPaise?: number;
       /**
        * Identifies one logical "pay" attempt. The backend returns the original
        * order for a repeat with the same key, so a double click or a retry
@@ -41,6 +63,8 @@ export const orderEndpoints = (builder: EndpointDefinitions) => ({
       deliveryAddressId: string;
       promoCode?: string;
       orderType?: string;
+      storefront?: "angels";
+      scheduledDeliveryDate?: string;
     }
   >({
     query: (body) => ({
@@ -64,7 +88,15 @@ export const orderEndpoints = (builder: EndpointDefinitions) => ({
       body,
     }),
     // The capture consumed the server cart.
-    invalidatesTags: ["Cart"],
+    invalidatesTags: ["Order"],
+    async onQueryStarted(_args, { dispatch, queryFulfilled }) {
+      try {
+        await queryFulfilled;
+        dispatch(cartApiService.util.invalidateTags(["Cart"]));
+      } catch {
+        // A failed verification leaves the cart available for payment recovery.
+      }
+    },
   }),
 
   getOrders: builder.query<any, void>({

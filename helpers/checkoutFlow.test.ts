@@ -42,7 +42,7 @@ const check = (ok: unknown, msg: string) => {
 // The dialog used to compute its own total from a flat SHIPPING_COST and no
 // GST, so the displayed amount could differ from the captured amount.
 check(
-  /usePreviewOrderMutation/.test(cart) && /orderTotal = serverTotals\?\.grandTotal/.test(cart),
+  /usePreviewOrderMutation/.test(cart) && /orderTotal = quotedTotals\?\.grandTotal/.test(cart),
   'the payable total must come from the server preview',
 );
 check(
@@ -55,7 +55,7 @@ check(
 );
 // The local estimate survives only as a fallback, never as the displayed value.
 check(
-  /const estimatedTotal =/.test(cart) && /estimatedTotal;\s*\n/.test(cart),
+  /const estimatedTotal =/.test(cart) && /quotedTotals\?\.grandTotal \?\? estimatedTotal/.test(cart),
   'a local estimate may exist only as a fallback',
 );
 
@@ -118,16 +118,16 @@ check(
   /sessionStorage\.removeItem\(IDEMPOTENCY_KEY\)/.test(cart),
   'the key must be cleared on confirmation',
 );
-// Exactly two clear sites: confirmation, and a 409 conflict. Every other
-// failure must KEEP the key so a retry replays the original order instead of
-// creating a second one.
+// Scheduled orders replace the key when the booking changes and retain it on ambiguous payment outcomes.
 check(
-  (cart.match(/sessionStorage\.removeItem/g) ?? []).length === 2,
-  'the key must be cleared on confirmation and on a 409 conflict, nowhere else',
+  /if \(confirmed\) \{\s*sessionStorage\.removeItem\(IDEMPOTENCY_KEY\)/.test(cart),
+  'the reset helper must retain the key for an unconfirmed attempt',
 );
 check(
-  /if \(confirmed\) sessionStorage\.removeItem/.test(cart),
-  'the clear must be conditional on confirmation',
+  /expectedTotalPaise: Math\.round\(orderTotal \* 100\)/.test(cart) &&
+  /scheduledDeliveryDate: deliveryDate/.test(cart) &&
+  /activeHold\?\.idempotencyKey \?\? takeIdempotencyKey\(\)/.test(cart),
+  'scheduled payment submits the quoted total and reuses the held booking',
 );
 
 // ── 5. Re-entrancy ──────────────────────────────────────────────────────────
@@ -171,7 +171,7 @@ const verifyEndpoint = endpoints.slice(
   endpoints.indexOf('getOrders:'),
 );
 check(
-  /invalidatesTags: \["Cart"\]/.test(verifyEndpoint),
+  /cartApiService\.util\.invalidateTags\(\["Cart"\]\)/.test(verifyEndpoint),
   'verifyPayment must invalidate the cart it consumed',
 );
 

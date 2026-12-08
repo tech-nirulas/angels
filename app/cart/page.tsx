@@ -1,11 +1,13 @@
 // app/cart/page.tsx
 "use client";
 
+import DeliveryCoverageNotice, { deliveryPincodePattern } from "@/components/ui/DeliveryCoverageNotice";
 import AvailableCouponsDrawer from "@/components/ui/AvailableCouponsDrawer";
 import LoginModal from "@/components/ui/LoginModal";
-import { useGetAddressesQuery } from "@/features/address/addressApiService";
+import { useGetAddressesQuery, useGetDeliveryCoverageQuery } from "@/features/address/addressApiService";
 import { addressesPathFor } from "@/helpers/safeRedirect.helper";
 import {
+  cartApiService,
   useClearCartMutation,
   useGetCartQuery,
   useMergeCartMutation,
@@ -23,12 +25,16 @@ import {
   updateGuestQuantity,
 } from "@/features/cart/cartSlice";
 import { useValidateOfferCodeMutation } from "@/features/offer/offerApiService";
-import { useCreateOrderMutation, usePreviewOrderMutation, useVerifyPaymentMutation } from "@/features/order/orderApiService";
+import { useCreateOrderMutation, usePreviewOrderMutation, useVerifyPaymentMutation, useGetScheduledAvailabilityQuery, useAbandonScheduledCheckoutMutation } from "@/features/order/orderApiService";
+import { productApiService } from "@/features/products/productApiService";
 import { Address } from "@/interfaces/address.interface";
+import type { Product } from "@/interfaces/product.interface";
 import { useAppDispatch, useAppSelector } from "@/lib/store";
 import { MEDIA_BASE_URL } from "@/utils/constants";
 import { calculateSafePromoSaving, decidePromoRevalidation } from "@/utils/cartPromo";
 import { taxInclusive, gstFromInclusive, detectDeliveryWindow, formatCurrency } from "@/utils/pricing";
+import { canPurchase, formatScheduledDate } from "@/utils/scheduledDelivery";
+import MenuItem from "@mui/material/MenuItem";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import BusinessOutlinedIcon from "@mui/icons-material/BusinessOutlined";
 import LocalOfferIcon from "@mui/icons-material/LocalOffer";
@@ -243,6 +249,11 @@ function DeliveryConfirmModal({
   onSelectPaymentMethod,
   orderTotal,
   isPlacingOrder,
+  timing,
+  nowCoverageError,
+  coverageNotice,
+  scheduled,
+  canPay,
 }: {
   open: boolean;
   onClose: () => void;
@@ -254,6 +265,11 @@ function DeliveryConfirmModal({
   onSelectPaymentMethod: (method: "RAZORPAY" | "COD") => void;
   orderTotal: number;
   isPlacingOrder: boolean;
+  timing?: React.ReactNode;
+  nowCoverageError?: string;
+  coverageNotice?: React.ReactNode;
+  scheduled: boolean;
+  canPay: boolean;
 }) {
   const theme = useTheme();
   const router = useRouter();
@@ -326,9 +342,13 @@ function DeliveryConfirmModal({
 
             <Divider sx={{ my: 2 }} />
 
+            {coverageNotice}
+            {nowCoverageError && <Alert severity="error" sx={{ mb: 2 }}>{nowCoverageError}</Alert>}
+            {timing}
+
             {/* Payment Method Selection */}
             <Typography variant="body2" sx={{ color: theme.palette.text.secondary, mb: 1, fontWeight: 700 }}>
-              Select Payment Method:
+              {scheduled ? "Pay online to confirm your date" : "Select payment method"}
             </Typography>
             <Grid container spacing={1.5} sx={{ mb: 2.5 }}>
               <Grid size={{ xs: 6 }}>
@@ -364,7 +384,7 @@ function DeliveryConfirmModal({
                   </Typography>
                 </Paper>
               </Grid>
-              <Grid size={{ xs: 6 }}>
+              {!scheduled && <Grid size={{ xs: 6 }}>
                 <Paper
                   component="label"
                   onClick={() => onSelectPaymentMethod("COD")}
@@ -393,7 +413,7 @@ function DeliveryConfirmModal({
                     Pay cash upon delivery
                   </Typography>
                 </Paper>
-              </Grid>
+              </Grid>}
             </Grid>
 
             {/* Order total summary */}
@@ -445,7 +465,7 @@ function DeliveryConfirmModal({
           <Button
             onClick={onConfirm}
             variant="contained"
-            disabled={!selectedAddressId || isPlacingOrder}
+            disabled={!selectedAddressId || isPlacingOrder || !canPay}
             sx={{ borderRadius: 2, textTransform: "none", minWidth: 140 }}
           >
             {isPlacingOrder ? (
@@ -472,7 +492,7 @@ export default function CartPage() {
   const {
     data: serverItems,
     isLoading: serverCartLoading,
-  } = useGetCartQuery(undefined, { skip: !isAuthenticated });
+  } = useGetCartQuery(undefined, { skip: !isAuthenticated, refetchOnMountOrArgChange: true });
 
   const [updateQuantityMutation] = useUpdateCartQuantityMutation();
   const [removeItemMutation] = useRemoveFromCartMutation();
@@ -486,7 +506,37 @@ export default function CartPage() {
   const addresses = addressesData?.data ?? [];
   const defaultAddress = addresses.find((a) => a.isDefault) ?? addresses[0] ?? null;
 
-  const normalizedItems = isAuthenticated ? serverItems?.data || [] : guestItems;
+  const [guestCatalogue, setGuestCatalogue] = useState<Record<string, Product>>({});
+  const guestProductsWithoutAvailability = isAuthenticated ? "" : [...new Set(
+    guestItems.filter((item) => !item.availability).map((item) => item.productId),
+  )].sort().join(",");
+
+  // Older guest carts may have been saved before purchase availability was included.
+  useEffect(() => {
+    if (!guestProductsWithoutAvailability) return;
+    let cancelled = false;
+    const requests = guestProductsWithoutAvailability.split(",").map((id) =>
+      dispatch(productApiService.endpoints.getProduct.initiate({ id }, { subscribe: false })).unwrap(),
+    );
+    void Promise.allSettled(requests).then((results) => {
+      if (cancelled) return;
+      const products = results.flatMap((result) =>
+        result.status === "fulfilled" && result.value.data ? [[result.value.data.id, result.value.data] as const] : [],
+      );
+      if (products.length) setGuestCatalogue((catalogue) => ({ ...catalogue, ...Object.fromEntries(products) }));
+    });
+    return () => { cancelled = true; };
+  }, [dispatch, guestProductsWithoutAvailability]);
+
+  const normalizedItems = isAuthenticated ? serverItems?.data || [] : guestItems.map((item) => {
+    const product = guestCatalogue[item.productId];
+    if (item.availability || !product) return item;
+    const variants = product.variants ?? [];
+    const variant = item.variantId
+      ? variants.find((option) => option.id === item.variantId)
+      : variants.find((option) => option.isDefault && canPurchase(option)) ?? variants.find(canPurchase);
+    return { ...item, availability: variants.length || item.variantId ? variant?.availability : product.availability };
+  });
   // `cartTotalIncl` (below) is the single source of truth for cart value —
   // tax-inclusive. Do not reintroduce a parallel pre-tax total here; the
   // backend re-prices authoritatively at preview/create time anyway.
@@ -508,6 +558,31 @@ export default function CartPage() {
   const [loginModalOpen, setLoginModalOpen] = useState(false);
   const [deliveryModalOpen, setDeliveryModalOpen] = useState(false);
   const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null);
+  const [wantsLater, setWantsLater] = useState(false);
+  const [deliveryDate, setDeliveryDate] = useState("");
+  const [quoteRevision, setQuoteRevision] = useState(0);
+  const [scheduleError, setScheduleError] = useState("");
+  const [nowCoverageError, setNowCoverageError] = useState<{ quoteKey: string; message: string } | null>(null);
+  const [abandonSchedule] = useAbandonScheduledCheckoutMutation();
+  const { currentData: availabilityResponse, isFetching: loadingDates, refetch: refreshDates } =
+    useGetScheduledAvailabilityQuery(selectedAddressId, {
+      skip: !isAuthenticated,
+      refetchOnMountOrArgChange: true,
+      pollingInterval: deliveryModalOpen ? 30_000 : 0,
+    });
+  const availability = availabilityResponse?.data;
+  const requiresLater = Boolean(availability?.requiresLater.length ||
+    normalizedItems.some((item) => item.availability?.preorderOnly));
+  const scheduled = wantsLater || requiresLater;
+
+  useEffect(() => {
+    const saved = sessionStorage.getItem("aimk_scheduled_delivery_date");
+    if (saved) {
+      setDeliveryDate(saved);
+      setWantsLater(true);
+    }
+  }, []);
+
   const [updatingProductId, setUpdatingProductId] = useState<string | null>(null);
   const [isPlacingOrder, setIsPlacingOrder] = useState(false);
   // sessionStorage is the single source of truth for the attempt's key: it
@@ -529,7 +604,11 @@ export default function CartPage() {
   const finishPlacingOrder = useCallback((confirmed: boolean) => {
     placingRef.current = false;
     setIsPlacingOrder(false);
-    if (confirmed) sessionStorage.removeItem(IDEMPOTENCY_KEY);
+    if (confirmed) {
+      sessionStorage.removeItem(IDEMPOTENCY_KEY);
+      sessionStorage.removeItem("aimk_scheduled_checkout");
+      sessionStorage.removeItem("aimk_scheduled_delivery_date");
+    }
   }, []);
 
   const appliedPromo = useAppSelector(selectAppliedPromo);
@@ -545,9 +624,29 @@ export default function CartPage() {
     .sort()
     .join("|");
 
+  useEffect(() => {
+    if (isAuthenticated) void refreshDates();
+  }, [cartSignature, isAuthenticated, refreshDates]);
+
+  const quoteKey = [selectedAddressId, scheduled ? deliveryDate : "now", cartSignature, appliedPromo?.code, quoteRevision].join("|");
+  const held = availability?.activeHold;
+  const activeHold = scheduled && held?.date === deliveryDate &&
+    (held.promoCode || null) === (appliedPromo?.code || null) ? held : undefined;
+  const validDate = Boolean(deliveryDate && availability?.dates.includes(deliveryDate));
+
+  const selectedPincode = addresses.find((address) => address.id === selectedAddressId)?.postcode.trim() ?? "";
+  const { currentData: checkedPincode, isFetching: checkingPincode, isError: coverageCheckFailed } =
+    useGetDeliveryCoverageQuery(selectedPincode, {
+      skip: !deliveryModalOpen || !deliveryPincodePattern.test(selectedPincode),
+      refetchOnMountOrArgChange: true,
+    });
+  const deliveryCoverage = checkedPincode?.data;
+  const coverageBlocked = deliveryCoverage?.status === "unavailable" && !activeHold;
+
+
   // Revalidate applied promo code when cart contents change or cart becomes empty
   useEffect(() => {
-    if (!appliedPromo) return;
+    if (!appliedPromo || scheduled) return;
 
     if (normalizedItems.length === 0) {
       dispatch(removePromo());
@@ -592,7 +691,7 @@ export default function CartPage() {
     return () => {
       cancelled = true;
     };
-  }, [cartSignature, appliedPromo?.code, dispatch, validateOfferCode]);
+  }, [cartSignature, appliedPromo?.code, dispatch, validateOfferCode, scheduled]);
 
   // Free-delivery threshold and per-window fees mirror the backend
   // delivery-fee rules (admin-editable). The server's preview is authoritative;
@@ -603,7 +702,7 @@ export default function CartPage() {
   // The window is NOT user-selectable: derived from the current IST clock
   // (same rule as the backend, which is authoritative). `serverTotals.window`
   // overrides the local guess once the preview responds.
-  const localWindow = detectDeliveryWindow();
+  const localWindow = scheduled ? "standard" : detectDeliveryWindow();
 
   useEffect(() => { setMounted(true); }, []);
 
@@ -656,6 +755,8 @@ export default function CartPage() {
     gstAmount: number | null;
     subtotal: number | null;
     window: string | null;
+    quoteKey: string;
+    promoDiscount: number;
   } | null>(null);
 
   // Invalidate cached serverTotals when cartSignature changes so local estimatedTotal displays immediately
@@ -664,7 +765,7 @@ export default function CartPage() {
   }, [cartSignature]);
 
   useEffect(() => {
-    if (!isAuthenticated || !selectedAddressId || normalizedItems.length === 0) {
+    if (activeHold || !isAuthenticated || !selectedAddressId || normalizedItems.length === 0 || (scheduled && !validDate)) {
       setServerTotals(null);
       return;
     }
@@ -674,12 +775,14 @@ export default function CartPage() {
         deliveryAddressId: selectedAddressId,
         promoCode: appliedPromo?.code,
         orderType: "delivery",
-        // The backend derives the window from the IST clock — nothing sent here.
+        storefront: "angels",
+        ...(scheduled ? { scheduledDeliveryDate: deliveryDate } : {}),
       })
         .unwrap()
         .then((res) => {
           if (cancelled) return;
           const d = res?.data ?? res;
+          setNowCoverageError(null);
           // If server preview indicates promo is invalid, drop it
           if (Array.isArray(d?.issues)) {
             const promoIssue = d.issues.find((issue: any) => issue.type === "PROMOTION_ERROR");
@@ -695,6 +798,8 @@ export default function CartPage() {
               gstAmount: typeof d?.gstAmount === "number" ? d.gstAmount : null,
               subtotal: typeof d?.subtotal === "number" ? d.subtotal : null,
               window: typeof d?.deliveryWindow === "string" ? d.deliveryWindow : null,
+              quoteKey,
+              promoDiscount: Number(d.promoDiscount ?? 0),
             });
           }
         })
@@ -703,6 +808,10 @@ export default function CartPage() {
         .catch((err: any) => {
           if (!cancelled) {
             setServerTotals(null);
+            if (scheduled) setScheduleError(err?.data?.message || "Could not confirm this delivery date");
+            if (!scheduled && err?.data?.code === "DELIVERY_PINCODE_UNSUPPORTED") {
+              setNowCoverageError({ quoteKey, message: err.data.message });
+            }
             if (
               err?.data?.type === "PROMOTION_ERROR" ||
               (err?.data?.message && typeof err.data.message === "string" && err.data.message.toLowerCase().includes("promo"))
@@ -718,7 +827,7 @@ export default function CartPage() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [isAuthenticated, selectedAddressId, appliedPromo?.code, previewOrder, cartSignature, normalizedItems.length]);
+  }, [isAuthenticated, selectedAddressId, appliedPromo?.code, previewOrder, normalizedItems.length, quoteKey, scheduled, validDate, deliveryDate, dispatch, showSnack, activeHold]);
 
   // Local estimates work on tax-inclusive amounts (what the customer pays).
   // The checkout payload itself keeps sending pre-tax `currentPrice` — the
@@ -739,16 +848,36 @@ export default function CartPage() {
   const cartTotalIncl = inclusiveItems.reduce((s, x) => s + x.line, 0);
   const gstEstimate = Math.round(inclusiveItems.reduce((s, x) => s + x.gst, 0) * 100) / 100;
 
-  const activeWindow = serverTotals?.window ?? localWindow;
-  const shipping =
+  const quotedTotals = activeHold ?? (serverTotals?.quoteKey === quoteKey ? serverTotals : null);
+  const activeWindow = (serverTotals?.quoteKey === quoteKey ? serverTotals.window : null) ?? localWindow;
+  const estimatedShipping =
     activeWindow === "standard"
       ? cartTotalIncl >= SHIPPING_THRESHOLD
         ? 0
         : STANDARD_SHIPPING_COST
       : WINDOW_SHIPPING_COST;
   const promoSaving = calculateSafePromoSaving(appliedPromo, cartTotalIncl);
-  const estimatedTotal = Math.max(0, cartTotalIncl - promoSaving + shipping);
-  const orderTotal = serverTotals?.grandTotal ?? estimatedTotal;
+  const estimatedTotal = Math.max(0, cartTotalIncl - promoSaving + estimatedShipping);
+  const shipping = quotedTotals?.deliveryFee ?? estimatedShipping;
+  const orderTotal = quotedTotals?.grandTotal ?? estimatedTotal;
+  const activeNowError = !scheduled && nowCoverageError?.quoteKey === quoteKey ? nowCoverageError.message : undefined;
+  const canPay = !coverageBlocked && (scheduled
+    ? Boolean(validDate && (activeHold || serverTotals?.quoteKey === quoteKey) && !loadingDates)
+    : !activeNowError);
+  const chooseTiming = (later: boolean) => {
+    setWantsLater(later);
+    setScheduleError("");
+    if (!later) {
+      setDeliveryDate("");
+      sessionStorage.removeItem("aimk_scheduled_delivery_date");
+      if (sessionStorage.getItem("aimk_scheduled_checkout") || held) {
+        const key = held?.idempotencyKey ?? sessionStorage.getItem(IDEMPOTENCY_KEY);
+        sessionStorage.removeItem("aimk_scheduled_checkout");
+        sessionStorage.removeItem(IDEMPOTENCY_KEY);
+        if (key) void abandonSchedule(key);
+      }
+    }
+  };
   const shippingProgress = Math.min((cartTotalIncl / SHIPPING_THRESHOLD) * 100, 100);
   const remaining = Math.max(SHIPPING_THRESHOLD - cartTotalIncl, 0);
 
@@ -756,6 +885,7 @@ export default function CartPage() {
     if (!isAuthenticated) {
       setLoginModalOpen(true);
     } else {
+      setQuoteRevision((revision) => revision + 1);
       setDeliveryModalOpen(true);
     }
   };
@@ -764,7 +894,7 @@ export default function CartPage() {
 
   // ── Razorpay / COD payment flow ──────────────────────────────────────────
   const handleConfirmAndPay = async () => {
-    if (!selectedAddressId) return;
+    if (!selectedAddressId || !canPay) return;
     // Synchronous re-entrancy guard. The disabled prop covers the common case,
     // but two clicks in the same tick both read the old `isPlacingOrder`.
     if (placingRef.current) return;
@@ -775,23 +905,41 @@ export default function CartPage() {
     // timeout, a modal reopen and a full page refresh, so the backend returns
     // the original order instead of creating a second one. Cleared only once
     // the order is actually confirmed.
-    const key = takeIdempotencyKey();
+    if (scheduled) {
+      const attempt = [selectedAddressId, deliveryDate, cartSignature, appliedPromo?.code, orderTotal].join("|");
+      if (sessionStorage.getItem("aimk_scheduled_checkout") !== attempt) {
+        sessionStorage.removeItem(IDEMPOTENCY_KEY);
+        sessionStorage.setItem("aimk_scheduled_checkout", attempt);
+      }
+    }
+    const key = activeHold?.idempotencyKey ?? takeIdempotencyKey();
+    if (activeHold) sessionStorage.setItem(IDEMPOTENCY_KEY, key);
 
     try {
       // 1. Create order on backend
       const res = await createOrder({
         orderType: "delivery",
         deliveryAddressId: selectedAddressId,
+        storefront: "angels",
         promoCode: appliedPromo ? appliedPromo.code : undefined,
-        paymentMethod,
+        paymentMethod: scheduled ? "RAZORPAY" : paymentMethod,
         idempotencyKey: key,
+        ...(scheduled ? { scheduledDeliveryDate: deliveryDate, expectedTotalPaise: Math.round(orderTotal * 100) } : {}),
         // No deliveryWindow — the backend derives it from the IST clock.
       }).unwrap();
 
       const resultData = res.data || res;
 
+      if (resultData.alreadyConfirmed) {
+        dispatch(cartApiService.util.invalidateTags(["Cart"]));
+        finishPlacingOrder(true);
+        router.push(`/orders/${resultData.order.id}`);
+        return;
+      }
+
       // Handle Cash on Delivery
-      if (paymentMethod === "COD" || resultData.isCod) {
+      if ((!scheduled && paymentMethod === "COD") || resultData.isCod) {
+        dispatch(cartApiService.util.invalidateTags(["Cart"]));
         finishPlacingOrder(true);
         setDeliveryModalOpen(false);
         showSnack("Order placed successfully with Cash on Delivery! Redirecting...", "success");
@@ -832,7 +980,14 @@ export default function CartPage() {
               razorpayPaymentId: response.razorpay_payment_id,
               razorpaySignature: response.razorpay_signature,
             }).unwrap();
-          } catch {
+          } catch (error) {
+            if (scheduled) {
+              finishPlacingOrder(false);
+              const code = (error as { data?: { code?: string } }).data?.code;
+              showSnack(code === "SCHEDULE_REFUND" ? "This booking expired. Your payment will be refunded." : "We are checking your payment. See My Orders for updates.", "info");
+              router.push(`/orders/${order.id}`);
+              return;
+            }
             // The key is deliberately KEPT: the order may already exist, so a
             // retry must replay it rather than create a second one. Only the
             // button is released.
@@ -873,7 +1028,31 @@ export default function CartPage() {
       // or payment method — the user changed their mind after a failed payment.
       // That attempt is finished, so the key is stale: drop it, otherwise every
       // retry replays the same conflict and the customer is stuck for good.
-      const status = (err as { status?: number })?.status;
+      const failure = err as { status?: number; data?: { code?: string; message?: string } };
+      const status = failure?.status;
+      if (failure.data?.code === "DELIVERY_PINCODE_UNSUPPORTED") {
+        const message = failure.data.message || "This pincode is outside the delivery area.";
+        if (scheduled) {
+          setScheduleError(message);
+          void refreshDates();
+        } else {
+          setNowCoverageError({ quoteKey, message });
+        }
+        setDeliveryModalOpen(true);
+        finishPlacingOrder(false);
+        return;
+      }
+      if (scheduled || failure.data?.code === "PREORDER_REQUIRED") {
+        if (["SCHEDULE_EXPIRED", "SCHEDULE_RETRY", "SCHEDULE_REFUND"].includes(failure.data?.code ?? "")) {
+          sessionStorage.removeItem(IDEMPOTENCY_KEY);
+        }
+        setScheduleError(failure.data?.message || "We couldn't start checkout. Please try again.");
+        setQuoteRevision((value) => value + 1);
+        setDeliveryModalOpen(true);
+        void refreshDates();
+        finishPlacingOrder(false);
+        return;
+      }
       if (status === 409) {
         sessionStorage.removeItem(IDEMPOTENCY_KEY);
         showSnack(
@@ -928,6 +1107,7 @@ export default function CartPage() {
     try {
       const res = await validateOfferCode({
         code: promoCode,
+        scheduledDelivery: scheduled,
         cartItems: normalizedItems.map((item) => ({
           productId: item.productId,
           categoryId: item.product?.category?.id,
@@ -1132,6 +1312,17 @@ export default function CartPage() {
                                     )}
                                   </Typography>
 
+                                  {item.availability?.preorderOnly && (
+                                    <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 0.75, mt: 0.75 }}>
+                                      <Chip label="Preorder only" color="warning" size="small" variant="outlined" />
+                                      <Typography variant="caption" color="text.secondary">
+                                        {item.availability.canOrderLater
+                                          ? `Order at least ${item.availability.leadDays} days ahead`
+                                          : "Preorders are paused for this item"}
+                                      </Typography>
+                                    </Box>
+                                  )}
+
                                   {item.selectedModifiers && item.selectedModifiers.length > 0 && (
                                     <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5, mt: 0.5 }}>
                                       {item.selectedModifiers.map((mod: any, mIdx: number) => (
@@ -1247,7 +1438,10 @@ export default function CartPage() {
 
                     {/* Delivery window is derived from the current IST clock —
                         read-only notice; the backend decides the fee. */}
-                    {activeWindow !== "standard" && (
+                    {scheduled && deliveryDate && (
+                      <Typography variant="body2" sx={{ mb: 2 }}>Delivery on {formatScheduledDate(deliveryDate)}</Typography>
+                    )}
+                    {!scheduled && activeWindow !== "standard" && (
                       <Box sx={{ mb: 2.5, display: "flex", alignItems: "center", gap: 1 }}>
                         <LocalShippingOutlinedIcon sx={{ fontSize: "1rem", color: theme.palette.primary.main }} />
                         <Typography variant="caption" sx={{ color: "text.secondary" }}>
@@ -1263,7 +1457,7 @@ export default function CartPage() {
                         <Typography variant="body2" sx={{ color: theme.palette.text.secondary }}>
                           Subtotal ({normalizedItems.reduce((s, i) => s + i.quantity, 0)} items)
                         </Typography>
-                        <Typography variant="body2" sx={{ fontWeight: 600 }}>{formatCurrency(cartTotalIncl)}</Typography>
+                        <Typography variant="body2" sx={{ fontWeight: 600 }}>{formatCurrency(quotedTotals?.subtotal ?? cartTotalIncl)}</Typography>
                       </Box>
 
                       {appliedPromo && (
@@ -1272,7 +1466,7 @@ export default function CartPage() {
                             Coupon ({appliedPromo.code})
                           </Typography>
                           <Typography variant="body2" sx={{ fontWeight: 600, color: theme.palette.success.main }}>
-                            −{formatCurrency(appliedPromo.discountAmount)}
+                            −{formatCurrency(quotedTotals?.promoDiscount ?? appliedPromo.discountAmount)}
                           </Typography>
                         </Box>
                       )}
@@ -1294,7 +1488,7 @@ export default function CartPage() {
                           {formatCurrency(orderTotal)}
                         </Typography>
                         <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                          incl. GST ₹{(serverTotals?.gstAmount ?? gstEstimate).toFixed(2)}
+                          incl. GST ₹{(quotedTotals?.gstAmount ?? gstEstimate).toFixed(2)}
                         </Typography>
                       </Box>
                     </Box>
@@ -1385,6 +1579,13 @@ export default function CartPage() {
                       )}
                     </Box>
 
+                    {requiresLater && (
+                      <Alert severity="info" sx={{ mb: 2 }}>
+                        {availability?.enabled === false && !held
+                          ? "This cart requires scheduled delivery. Later is currently unavailable."
+                          : "This cart requires scheduled delivery. Choose one delivery date for the whole cart at checkout."}
+                      </Alert>
+                    )}
                     <Button
                       fullWidth
                       variant="contained"
@@ -1425,6 +1626,7 @@ export default function CartPage() {
 
       {/* ── Available Coupons Drawer ── */}
       <AvailableCouponsDrawer
+        scheduledDelivery={scheduled}
         open={couponsDrawerOpen}
         onClose={() => setCouponsDrawerOpen(false)}
         cartItems={normalizedItems.map((item) => ({
@@ -1445,10 +1647,58 @@ export default function CartPage() {
         addresses={addresses}
         selectedAddressId={selectedAddressId}
         onSelectAddress={(id) => {
+          setScheduleError("");
+          if (held && id !== selectedAddressId) void abandonSchedule(held.idempotencyKey);
           setUserPickedAddress(true);
           setSelectedAddressId(id);
         }}
-        paymentMethod={paymentMethod}
+        paymentMethod={scheduled ? "RAZORPAY" : paymentMethod}
+        scheduled={scheduled}
+        nowCoverageError={coverageBlocked ? undefined : activeNowError}
+        coverageNotice={selectedPincode && !activeNowError && (
+          <Box sx={{ mb: 2 }}>
+            <DeliveryCoverageNotice coverage={deliveryCoverage} checking={checkingPincode} error={coverageCheckFailed} onHold={Boolean(activeHold)} />
+          </Box>
+        )}
+        canPay={canPay}
+        timing={(availability?.enabled || requiresLater || scheduled) && (
+          <Box sx={{ mb: 2.5 }}>
+            <Typography variant="body2" sx={{ mb: 1, fontWeight: 700 }}>When do you need it?</Typography>
+            <Box sx={{ display: "flex", gap: 1, mb: 1.5 }}>
+              <Button variant={scheduled ? "outlined" : "contained"} aria-pressed={!scheduled}
+                disabled={requiresLater} onClick={() => chooseTiming(false)}>Now</Button>
+              <Button variant={scheduled ? "contained" : "outlined"} aria-pressed={scheduled}
+                disabled={!availability?.enabled && !held} onClick={() => chooseTiming(true)}>Later</Button>
+            </Box>
+            {requiresLater && (
+              <Typography variant="body2" sx={{ mb: 1 }}>
+                Preorder only{availability?.requiresLater.length ? `: ${availability.requiresLater.join(", ")}` : ""}
+              </Typography>
+            )}
+            {scheduled && availability?.dates.length ? (
+              <TextField select fullWidth size="small" label="Delivery date" value={validDate ? deliveryDate : ""}
+                onChange={(event) => {
+                  if (held && held.date !== event.target.value) void abandonSchedule(held.idempotencyKey);
+                  setDeliveryDate(event.target.value);
+                  setScheduleError("");
+                  sessionStorage.setItem("aimk_scheduled_delivery_date", event.target.value);
+                }}>
+                {availability.dates.map((date) => (
+                  <MenuItem value={date} key={date}>{formatScheduledDate(date)}</MenuItem>
+                ))}
+              </TextField>
+            ) : null}
+            {scheduled && selectedAddressId && !coverageBlocked && !loadingDates && !availability?.dates.length && (
+              <Alert severity="info">{availability?.unavailableLater.length
+                ? `${availability.unavailableLater.join(", ")} cannot use Later. Edit your cart or order those items separately.`
+                : availability?.reason || "There are no available delivery dates."}</Alert>
+            )}
+            {scheduled && deliveryDate && !validDate && !loadingDates && Boolean(availability?.dates.length) && (
+              <Alert severity="warning" sx={{ mt: 1 }}>That delivery date is unavailable. Choose another date.</Alert>
+            )}
+            {scheduleError && <Alert severity="error" sx={{ mt: 1 }}>{scheduleError}</Alert>}
+          </Box>
+        )}
         onSelectPaymentMethod={setPaymentMethod}
         orderTotal={orderTotal}
         isPlacingOrder={isPlacingOrder}

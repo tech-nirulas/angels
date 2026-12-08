@@ -23,6 +23,7 @@ interface AvailableCouponsDrawerProps {
   open: boolean;
   onClose: () => void;
   cartItems: { productId: string; categoryId?: string; quantity: number; unitPrice: number }[];
+  scheduledDelivery?: boolean;
   onSuccess?: (msg: string) => void;
   onError?: (msg: string) => void;
 }
@@ -31,6 +32,7 @@ export default function AvailableCouponsDrawer({
   open,
   onClose,
   cartItems,
+  scheduledDelivery,
   onSuccess,
   onError,
 }: AvailableCouponsDrawerProps) {
@@ -62,6 +64,7 @@ export default function AvailableCouponsDrawer({
     try {
       const res = await validateOfferCode({
         code,
+        scheduledDelivery,
         cartItems: cartItems.map((item) => ({
           productId: item.productId,
           categoryId: item.categoryId,

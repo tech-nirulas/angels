@@ -1,6 +1,8 @@
 // components/ui/ProductModal.tsx
 "use client";
 
+import { canPurchase } from "@/utils/scheduledDelivery";
+
 import {
   useAddToCartMutation,
   useGetCartQuery,
@@ -100,7 +102,7 @@ const ProductModal = memo(({ product, onAddToCart, onClose }: ProductModalProps)
       ? Math.round(((basePrice - discountedPrice) / basePrice) * 100)
       : null);
 
-  const isOutOfStock = !product.inStock;
+
   const isLowStock =
     product.inStock &&
     product.stockQuantity <= product.lowStockThreshold &&
@@ -160,8 +162,8 @@ const ProductModal = memo(({ product, onAddToCart, onClose }: ProductModalProps)
   const defaultVariant = useMemo(() => {
     if (!hasVariants) return null;
     return (
-      variants.find((v) => v.isDefault && v.inStock) ||
-      variants.find((v) => v.inStock) ||
+      variants.find((v) => v.isDefault && canPurchase(v)) ||
+      variants.find(canPurchase) ||
       variants[0]
     );
   }, [variants, hasVariants]);
@@ -178,6 +180,11 @@ const ProductModal = memo(({ product, onAddToCart, onClose }: ProductModalProps)
     if (!hasVariants) return null;
     return variants.find((v) => v.id === selectedVariantId) || defaultVariant;
   }, [hasVariants, variants, selectedVariantId, defaultVariant]);
+
+  const selectedPurchase = activeVariant ?? product;
+  const isOutOfStock = !canPurchase(selectedPurchase);
+  const preorderOnly = Boolean(selectedPurchase.availability?.preorderOnly);
+  const preorderLabel = preorderOnly ? "Preorder" : "Add to Cart";
 
   // ── Modifiers state ───────────────────────────────────────────────────────
   const modifierGroups = useMemo(() => {
@@ -274,7 +281,7 @@ const ProductModal = memo(({ product, onAddToCart, onClose }: ProductModalProps)
   // Direct, rock-solid add to cart handler
   const handleAdd = async (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (missingRequiredGroup) return;
+    if (missingRequiredGroup || isOutOfStock) return;
 
     const flattenedOptionIds = Object.values(selectedModifierOptionIds).flat();
 
@@ -329,6 +336,7 @@ const ProductModal = memo(({ product, onAddToCart, onClose }: ProductModalProps)
             discountedPrice: hasDiscount ? discountedPrice : undefined,
             discountPct: discountPct ?? null,
             inStock: product.inStock ?? true,
+            availability: selectedPurchase.availability,
             mainImage: product.mainImage ?? product.thumbnail ?? null,
           },
         })
@@ -745,8 +753,8 @@ const ProductModal = memo(({ product, onAddToCart, onClose }: ProductModalProps)
                       key={v.id}
                       component="button"
                       type="button"
-                      onClick={() => v.inStock && setSelectedVariantId(v.id)}
-                      disabled={!v.inStock}
+                      onClick={() => canPurchase(v) && setSelectedVariantId(v.id)}
+                      disabled={!canPurchase(v)}
                       sx={{
                         px: 2,
                         py: 1,
@@ -758,8 +766,8 @@ const ProductModal = memo(({ product, onAddToCart, onClose }: ProductModalProps)
                           ? alpha(theme.palette.primary.main, 0.08)
                           : theme.palette.background.paper,
                         color: isSelected ? theme.palette.primary.main : theme.palette.text.primary,
-                        cursor: v.inStock ? "pointer" : "not-allowed",
-                        opacity: v.inStock ? 1 : 0.5,
+                        cursor: canPurchase(v) ? "pointer" : "not-allowed",
+                        opacity: canPurchase(v) ? 1 : 0.5,
                         display: "flex",
                         flexDirection: "column",
                         alignItems: "flex-start",
@@ -769,7 +777,7 @@ const ProductModal = memo(({ product, onAddToCart, onClose }: ProductModalProps)
                           ? `0 2px 8px ${alpha(theme.palette.primary.main, 0.2)}`
                           : "none",
                         "&:hover": {
-                          borderColor: v.inStock ? theme.palette.primary.main : undefined,
+                          borderColor: canPurchase(v) ? theme.palette.primary.main : undefined,
                         },
                       }}
                     >
@@ -783,7 +791,8 @@ const ProductModal = memo(({ product, onAddToCart, onClose }: ProductModalProps)
                           color: isSelected ? theme.palette.primary.main : "text.secondary",
                         }}
                       >
-                        {v.inStock ? formatCurrency(vPrice) : "Out of stock"}
+                        {canPurchase(v) ? formatCurrency(vPrice) : "Unavailable"}
+                        {v.availability?.preorderOnly && canPurchase(v) && ` · Preorder only · ${v.availability.leadDays}+ days`}
                       </Typography>
                     </Box>
                   );
@@ -1012,8 +1021,8 @@ const ProductModal = memo(({ product, onAddToCart, onClose }: ProductModalProps)
                 {product.maxPerOrder && (
                   <FactItem label="Max/Order" value={`${product.maxPerOrder} units`} />
                 )}
-                {product.preorderEnabled && (
-                  <FactItem label="Pre-order" value={`${product.preorderLeadDays ?? 2} day lead`} />
+                {preorderOnly && (
+                  <FactItem label="Preorder only" value={`${selectedPurchase.availability?.leadDays ?? 2}+ days ahead`} />
                 )}
               </Box>
 
@@ -1236,7 +1245,7 @@ const ProductModal = memo(({ product, onAddToCart, onClose }: ProductModalProps)
                   ) : missingRequiredGroup ? (
                     `Select ${missingRequiredGroup}`
                   ) : (
-                    `Add to Cart • ${formatCurrency(displayCurrentUnitPrice)}`
+                    `${preorderLabel} • ${formatCurrency(displayCurrentUnitPrice)}`
                   )}
                 </Button>
               </Box>

@@ -3,6 +3,7 @@
 
 import { useGetOrdersPaginatedQuery } from "@/features/order/orderApiService";
 import { getOrderStatusConfig } from "@/utils/orderStatus";
+import { formatScheduledDate } from "@/utils/scheduledDelivery";
 import { formatCurrency } from "@/utils/pricing";
 import { useAppSelector } from "@/lib/store";
 import { MEDIA_BASE_URL } from "@/utils/constants";
@@ -72,13 +73,20 @@ function OrderCard({ order }: { order: Order }) {
             </Typography>
           </Box>
           <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-            <StatusChip status={order.status} />
+            {order.scheduledDeliveryDate && order.status === "pending"
+              ? <Chip size="small" label="Awaiting payment" />
+              : <StatusChip status={order.status} />}
             <Typography variant="body2" sx={{ fontWeight: 700, color: theme.palette.primary.main, fontFamily: "var(--font-body)" }}>
               {formatCurrency(order.grandTotal)}
             </Typography>
           </Box>
         </Box>
 
+        {order.scheduledDeliveryDate && (
+          <Typography variant="body2" sx={{ mb: 1, fontWeight: 600 }}>
+            {order.status === "pending" ? "Requested delivery" : "Scheduled delivery"} · {formatScheduledDate(order.scheduledDeliveryDate)}
+          </Typography>
+        )}
         <Divider sx={{ mb: 2 }} />
 
         {/* Items preview */}

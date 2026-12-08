@@ -5,9 +5,11 @@ import {
   useCreateAddressMutation,
   useDeleteAddressMutation,
   useGetAddressesQuery,
+  useGetDeliveryCoverageQuery,
   useSetDefaultAddressMutation,
   useUpdateAddressMutation,
 } from "@/features/address/addressApiService";
+import DeliveryCoverageNotice, { deliveryPincodePattern } from "@/components/ui/DeliveryCoverageNotice";
 import { useToast } from "@/hooks/useToast";
 import { Address, AddressType, CreateAddressPayload } from "@/interfaces/address.interface";
 import { useAppSelector } from "@/lib/store";
@@ -51,6 +53,13 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useRouter, useSearchParams } from "next/navigation";
 import { addressReturnPath } from "@/helpers/safeRedirect.helper";
 import { useCallback, useEffect, useRef, useState } from "react";
+
+function AddressDeliveryCoverage({ pincode }: { pincode: string }) {
+  const { currentData, isFetching, isError } = useGetDeliveryCoverageQuery(pincode, {
+    refetchOnMountOrArgChange: true,
+  });
+  return <DeliveryCoverageNotice coverage={currentData?.data} checking={isFetching} error={isError} />;
+}
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 // No fallback value: a missing key and a rejected key fail very differently
@@ -680,6 +689,12 @@ function AddressFormDialog({
           <Grid size={{ xs: 12, sm: 4 }}>
             {field("Postcode", "postcode")}
           </Grid>
+
+          {deliveryPincodePattern.test(form.postcode.trim()) && (
+            <Grid size={{ xs: 12 }}>
+              <AddressDeliveryCoverage pincode={form.postcode.trim()} />
+            </Grid>
+          )}
 
           {/* ── Delivery instructions ── */}
           <Grid size={{ xs: 12 }}>

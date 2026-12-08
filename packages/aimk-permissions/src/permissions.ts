@@ -28,7 +28,7 @@ export const PERMISSIONS = {
  * no MODULE_REGISTRY entry. They are still grantable in the permission editor and enforced by the
  * backend guard. Keep this list in sync if an admin page is ever added for them.
  */
-export const API_ONLY_SUBJECTS = ['delivery-zone', 'serviceable-area'] as const;
+export const API_ONLY_SUBJECTS = ['serviceable-area'] as const;
 
 function titleCase(value: string): string {
   return value

@@ -117,7 +117,7 @@ export declare const PERMISSIONS: {
  * no MODULE_REGISTRY entry. They are still grantable in the permission editor and enforced by the
  * backend guard. Keep this list in sync if an admin page is ever added for them.
  */
-export declare const API_ONLY_SUBJECTS: readonly ["delivery-zone", "serviceable-area"];
+export declare const API_ONLY_SUBJECTS: readonly ["serviceable-area"];
 export interface PermissionActionDefinition {
     key: string;
     label: string;

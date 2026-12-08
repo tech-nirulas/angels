@@ -40,7 +40,7 @@ const INFO_ITEMS = [
     bg: "rgba(5, 150, 105, 0.08)",
     border: "rgba(5, 150, 105, 0.2)",
     title: "Delivery & Pickup",
-    text: "We deliver across Delhi NCR, or you can pick up from your nearby outlet.",
+    text: "We deliver to selected pincodes in Delhi NCR. Check your address at checkout.",
   },
 ];
 

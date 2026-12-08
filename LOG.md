@@ -469,3 +469,11 @@
 - Updated `ProductModal.tsx` to use centralized `getImageUrl` and properly handle full `url` in `activeImageUrl`.
 - Removed redundant local `getImageUrl` definitions across `app/menu/page.tsx`, `components/sections/MenuSection.tsx`, `app/cakes/page.tsx`, and `app/cakes/[slug]/page.tsx`.
 - Verified production build compiles successfully with Turbopack (`npm run build`).
+
+## 2026-12-08
+
+The delivery confirmation dialog can quote available IST dates for the current cart and address. A preorder-only product or variant requires Later, and customers use Razorpay to confirm the booking. Product cards, variant selection and My Orders display the purchase restriction or delivery date from the API. The customer can request changes through the order support flow.
+
+Cart lines now show the preorder-only label and preparation lead time before checkout. The cart also restores the availability of older guest items from the catalogue.
+
+The desktop and mobile headers provide a pincode checker backed by Delivery Zones. Address entry and cart checkout show the same coverage status for the selected pincode. The chosen pincode is kept for the current browser tab, while checkout validates the actual delivery address on the server.

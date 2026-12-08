@@ -11,6 +11,7 @@ export const addressApiService = createApi({
 
 export const {
   useGetAddressesQuery,
+  useGetDeliveryCoverageQuery,
   useLazyGetAddressesQuery,
   useGetAddressQuery,
   useLazyGetAddressQuery,

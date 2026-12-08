@@ -17,7 +17,7 @@ export const offerEndpoints = (builder: EndpointDefinitions) => ({
     }),
     providesTags: ["Offer"],
   }),
-  validateOfferCode: builder.mutation<any, { code: string; cartItems?: any[] }>({
+  validateOfferCode: builder.mutation<any, { code: string; cartItems?: any[]; scheduledDelivery?: boolean }>({
     query: (body) => ({
       url: "offer/validate-code",
       method: "POST",
