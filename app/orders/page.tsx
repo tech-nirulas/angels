@@ -6,7 +6,7 @@ import { getOrderStatusConfig } from "@/utils/orderStatus";
 import { formatScheduledDate } from "@/utils/scheduledDelivery";
 import { formatCurrency } from "@/utils/pricing";
 import { useAppSelector } from "@/lib/store";
-import { MEDIA_BASE_URL } from "@/utils/constants";
+import { getOrderItemImageUrl } from "@/utils/imageUtils";
 import ReceiptLongOutlinedIcon from "@mui/icons-material/ReceiptLongOutlined";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -106,7 +106,7 @@ function OrderCard({ order }: { order: Order }) {
                 }}
               >
                 <Image
-                  src={item.productSnapshot?.image ? MEDIA_BASE_URL + item.productSnapshot.image : "https://placehold.co/80x80.png?text=🥐"}
+                  src={getOrderItemImageUrl(item)}
                   width={40} height={40} alt={item.productSnapshot?.name ?? ""}
                   style={{ width: "100%", height: "100%", objectFit: "cover" }}
                 />

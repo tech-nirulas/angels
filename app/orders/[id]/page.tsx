@@ -8,7 +8,7 @@ import {
   useGetOrderQuery,
 } from "@/features/order/orderApiService";
 import { useAppSelector } from "@/lib/store";
-import { MEDIA_BASE_URL } from "@/utils/constants";
+import { getOrderItemImageUrl } from "@/utils/imageUtils";
 import { formatCurrency } from "@/utils/pricing";
 import getDecryptedToken from "@/helpers/decryptToken.helper";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
@@ -157,7 +157,7 @@ function ReviewDialog({
         <Box sx={{ display: "flex", alignItems: "center", gap: 2, mb: 3 }}>
           <Box sx={{ width: 56, height: 56, borderRadius: 2, overflow: "hidden", bgcolor: alpha(theme.palette.primary.main, 0.08), flexShrink: 0 }}>
             <Image
-              src={item?.productSnapshot?.image ? MEDIA_BASE_URL + item.productSnapshot.image : "https://placehold.co/80x80.png?text=🥐"}
+              src={getOrderItemImageUrl(item)}
               width={56} height={56} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }}
             />
           </Box>
@@ -546,7 +546,7 @@ export default function OrderDetailPage() {
                           <Box sx={{ display: "flex", gap: 2, alignItems: "center" }}>
                             <Box sx={{ width: 64, height: 64, borderRadius: 2, overflow: "hidden", bgcolor: alpha(theme.palette.primary.main, 0.06), flexShrink: 0 }}>
                               <Image
-                                src={item.productSnapshot?.image ? MEDIA_BASE_URL + item.productSnapshot.image : "https://placehold.co/80x80.png?text=🥐"}
+                                src={getOrderItemImageUrl(item)}
                                 width={64} height={64} alt={item.productSnapshot?.name ?? ""}
                                 style={{ width: "100%", height: "100%", objectFit: "cover" }}
                               />

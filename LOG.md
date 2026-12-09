@@ -1,5 +1,10 @@
 # Angels Consumer Web App — Development Log
 
+## [2026-12-09] Bugfix: Item Images in Cart and My Orders
+- **Image URL Resolution (`utils/imageUtils.ts`)**: Added `resolveMediaUrl` and `getOrderItemImageUrl` helpers that prefer full `media.url` (e.g., `https://cdn.angelsinmykitchen.in/...`) and fall back to normalized `MEDIA_BASE_URL` + `key`/`productSnapshot.image`.
+- **Cart & My Orders (`app/cart/page.tsx`, `app/orders/page.tsx`, `app/orders/[id]/page.tsx`)**: Replaced raw `MEDIA_BASE_URL + key` concatenation with `getImageUrl(item.product)` in Cart and `getOrderItemImageUrl(item)` in My Orders list and order detail views.
+- **Verification**: `npx tsc --noEmit` passed with 0 errors.
+
 ## [2026-12-09] Bugfix: Payment Method Card Layout in Cart Checkout Dialog
 - **Cart Checkout Dialog (`app/cart/page.tsx`)**: Added `display: "block"`, `position: "relative"`, and `height: "100%"` to both `<Paper component="label">` payment method cards (`RAZORPAY` and `COD`). Because `<label>` defaults to `display: inline`, block `<Typography>` children had previously split the card border and background into fragmented inline boxes.
 - **Verification**: `npx tsc --noEmit` passed with 0 errors.

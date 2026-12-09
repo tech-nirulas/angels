@@ -30,7 +30,7 @@ import { productApiService } from "@/features/products/productApiService";
 import { Address } from "@/interfaces/address.interface";
 import type { Product } from "@/interfaces/product.interface";
 import { useAppDispatch, useAppSelector } from "@/lib/store";
-import { MEDIA_BASE_URL } from "@/utils/constants";
+import { getImageUrl } from "@/utils/imageUtils";
 import { calculateSafePromoSaving, decidePromoRevalidation } from "@/utils/cartPromo";
 import { taxInclusive, gstFromInclusive, detectDeliveryWindow, formatCurrency } from "@/utils/pricing";
 import { canPurchase, formatScheduledDate } from "@/utils/scheduledDelivery";
@@ -1279,7 +1279,7 @@ export default function CartPage() {
                           >
                             <Box sx={{ flexShrink: 0, width: { xs: 72, sm: 88 }, height: { xs: 72, sm: 88 }, borderRadius: 2, overflow: "hidden", bgcolor: alpha(theme.palette.primary.main, 0.06) }}>
                               <Image
-                                src={item.product.mainImage?.key ? MEDIA_BASE_URL + item.product.mainImage.key : "https://placehold.co/200x200.png?text=🥐"}
+                                src={getImageUrl(item.product)}
                                 width={200} height={200} alt={item.product.name}
                                 style={{ width: "100%", height: "100%", objectFit: "cover" }}
                               />
