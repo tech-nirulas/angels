@@ -1,5 +1,8 @@
 # Angels Consumer Web App — Development Log
 
+## [2026-12-09] Configurable checkout payment methods
+- Checkout displays the available payment methods, refreshes them when settings change, and guides customers when scheduled delivery is paused.
+
 ## [2026-12-09] Feature: Custom Self-Hosted Image Loader
 - **Next.js Image Loader (`utils/imageLoader.ts`, `next.config.ts`)**: Replaced `unoptimized: true` with a custom `loaderFile` (`./utils/imageLoader.ts`) that routes `cdn.angelsinmykitchen.in` / SeaweedFS media through `aimk_backend`'s `GET /media/optimize` endpoint (`webp` + responsive width/quality + immutable caching), eliminating Vercel `/_next/image` quota 402 errors while preserving responsive image sizing.
 - **Verification**: `npx tsc --noEmit` passed with 0 errors.

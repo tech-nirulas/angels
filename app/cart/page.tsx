@@ -26,6 +26,7 @@ import {
 } from "@/features/cart/cartSlice";
 import { useValidateOfferCodeMutation } from "@/features/offer/offerApiService";
 import { useCreateOrderMutation, usePreviewOrderMutation, useVerifyPaymentMutation, useGetScheduledAvailabilityQuery, useAbandonScheduledCheckoutMutation } from "@/features/order/orderApiService";
+import type { CheckoutPaymentMethod } from "@/features/order/orderEndpoints";
 import { productApiService } from "@/features/products/productApiService";
 import { Address } from "@/interfaces/address.interface";
 import type { Product } from "@/interfaces/product.interface";
@@ -246,6 +247,8 @@ function DeliveryConfirmModal({
   selectedAddressId,
   onSelectAddress,
   paymentMethod,
+  paymentMethods,
+  paymentNotice,
   onSelectPaymentMethod,
   orderTotal,
   isPlacingOrder,
@@ -261,8 +264,10 @@ function DeliveryConfirmModal({
   addresses: Address[];
   selectedAddressId: string | null;
   onSelectAddress: (id: string) => void;
-  paymentMethod: "RAZORPAY" | "COD";
-  onSelectPaymentMethod: (method: "RAZORPAY" | "COD") => void;
+  paymentMethod?: CheckoutPaymentMethod;
+  paymentMethods: CheckoutPaymentMethod[];
+  paymentNotice?: React.ReactNode;
+  onSelectPaymentMethod: (method: CheckoutPaymentMethod) => void;
   orderTotal: number;
   isPlacingOrder: boolean;
   timing?: React.ReactNode;
@@ -347,11 +352,14 @@ function DeliveryConfirmModal({
             {timing}
 
             {/* Payment Method Selection */}
-            <Typography variant="body2" sx={{ color: theme.palette.text.secondary, mb: 1, fontWeight: 700 }}>
-              {scheduled ? "Pay online to confirm your date" : "Select payment method"}
-            </Typography>
+            {paymentNotice}
+            {paymentMethods.length > 0 && (
+              <Typography variant="body2" sx={{ color: theme.palette.text.secondary, mb: 1, fontWeight: 700 }}>
+                {scheduled ? "Pay online to confirm your date" : "Payment method"}
+              </Typography>
+            )}
             <Grid container spacing={1.5} sx={{ mb: 2.5 }}>
-              <Grid size={{ xs: 6 }}>
+              {paymentMethods.includes("RAZORPAY") && <Grid size={{ xs: paymentMethods.length === 1 ? 12 : 6 }}>
                 <Paper
                   component="label"
                   onClick={() => onSelectPaymentMethod("RAZORPAY")}
@@ -386,8 +394,8 @@ function DeliveryConfirmModal({
                     UPI, Cards, Netbanking
                   </Typography>
                 </Paper>
-              </Grid>
-              {!scheduled && <Grid size={{ xs: 6 }}>
+              </Grid>}
+              {paymentMethods.includes("COD") && <Grid size={{ xs: paymentMethods.length === 1 ? 12 : 6 }}>
                 <Paper
                   component="label"
                   onClick={() => onSelectPaymentMethod("COD")}
@@ -446,12 +454,12 @@ function DeliveryConfirmModal({
                   {formatCurrency(orderTotal)}
                 </Typography>
               </Box>
-              <Typography
+              {paymentMethod && <Typography
                 variant="caption"
                 sx={{ color: theme.palette.text.disabled, display: "block", mt: 0.5 }}
               >
                 {paymentMethod === "COD" ? `Pay ${formatCurrency(orderTotal)} in cash upon delivery` : "You will be redirected to Razorpay to complete payment"}
-              </Typography>
+              </Typography>}
             </Box>
           </>
         )}
@@ -477,7 +485,7 @@ function DeliveryConfirmModal({
             {isPlacingOrder ? (
               <CircularProgress size={18} sx={{ color: "white" }} />
             ) : (
-              `Pay ${formatCurrency(orderTotal)}`
+              paymentMethod === "RAZORPAY" ? `Pay ${formatCurrency(orderTotal)}` : "Place order"
             )}
           </Button>
         </DialogActions>
@@ -568,15 +576,19 @@ export default function CartPage() {
   const [deliveryDate, setDeliveryDate] = useState("");
   const [quoteRevision, setQuoteRevision] = useState(0);
   const [scheduleError, setScheduleError] = useState("");
+  const [paymentError, setPaymentError] = useState("");
+  const [preferredPaymentMethod, setPreferredPaymentMethod] = useState<CheckoutPaymentMethod>("RAZORPAY");
   const [nowCoverageError, setNowCoverageError] = useState<{ quoteKey: string; message: string } | null>(null);
   const [abandonSchedule] = useAbandonScheduledCheckoutMutation();
-  const { currentData: availabilityResponse, isFetching: loadingDates, refetch: refreshDates } =
+  const { currentData: availabilityResponse, isFetching: loadingDates, isError: availabilityFailed, refetch: refreshDates } =
     useGetScheduledAvailabilityQuery(selectedAddressId, {
       skip: !isAuthenticated,
       refetchOnMountOrArgChange: true,
       pollingInterval: deliveryModalOpen ? 30_000 : 0,
     });
   const availability = availabilityResponse?.data;
+  const paymentMode = availability?.paymentMode;
+  const schedulingPaused = paymentMode === "COD_ONLY";
   const requiresLater = Boolean(availability?.requiresLater.length ||
     normalizedItems.some((item) => item.availability?.preorderOnly));
   const scheduled = wantsLater || requiresLater;
@@ -634,11 +646,24 @@ export default function CartPage() {
     if (isAuthenticated) void refreshDates();
   }, [cartSignature, isAuthenticated, refreshDates]);
 
-  const quoteKey = [selectedAddressId, scheduled ? deliveryDate : "now", cartSignature, appliedPromo?.code, quoteRevision].join("|");
+  useEffect(() => {
+    if (deliveryModalOpen && isAuthenticated) void refreshDates();
+  }, [deliveryModalOpen, isAuthenticated, refreshDates]);
+
+  const quoteKey = [selectedAddressId, scheduled ? deliveryDate : "now", cartSignature, appliedPromo?.code, paymentMode, quoteRevision].join("|");
   const held = availability?.activeHold;
   const activeHold = scheduled && held?.date === deliveryDate &&
     (held.promoCode || null) === (appliedPromo?.code || null) ? held : undefined;
   const validDate = Boolean(deliveryDate && availability?.dates.includes(deliveryDate));
+  const paymentMethods: CheckoutPaymentMethod[] = [];
+  if (scheduled) {
+    if (activeHold || (paymentMode && !schedulingPaused)) paymentMethods.push("RAZORPAY");
+  } else if (paymentMode) {
+    if (paymentMode !== "COD_ONLY") paymentMethods.push("RAZORPAY");
+    if (paymentMode !== "ONLINE_ONLY") paymentMethods.push("COD");
+  }
+  const paymentMethod = paymentMethods.includes(preferredPaymentMethod)
+    ? preferredPaymentMethod : paymentMethods[0];
 
   const selectedPincode = addresses.find((address) => address.id === selectedAddressId)?.postcode.trim() ?? "";
   const { currentData: checkedPincode, isFetching: checkingPincode, isError: coverageCheckFailed } =
@@ -867,12 +892,13 @@ export default function CartPage() {
   const shipping = quotedTotals?.deliveryFee ?? estimatedShipping;
   const orderTotal = quotedTotals?.grandTotal ?? estimatedTotal;
   const activeNowError = !scheduled && nowCoverageError?.quoteKey === quoteKey ? nowCoverageError.message : undefined;
-  const canPay = !coverageBlocked && (scheduled
-    ? Boolean(validDate && (activeHold || serverTotals?.quoteKey === quoteKey) && !loadingDates)
+  const canPay = Boolean(paymentMethod) && !availabilityFailed && !loadingDates && !coverageBlocked && (scheduled
+    ? Boolean(validDate && (activeHold || serverTotals?.quoteKey === quoteKey))
     : !activeNowError);
   const chooseTiming = (later: boolean) => {
     setWantsLater(later);
     setScheduleError("");
+    setPaymentError("");
     if (!later) {
       setDeliveryDate("");
       sessionStorage.removeItem("aimk_scheduled_delivery_date");
@@ -896,16 +922,15 @@ export default function CartPage() {
     }
   };
 
-  const [paymentMethod, setPaymentMethod] = useState<"RAZORPAY" | "COD">("RAZORPAY");
-
   // ── Razorpay / COD payment flow ──────────────────────────────────────────
   const handleConfirmAndPay = async () => {
-    if (!selectedAddressId || !canPay) return;
+    if (!selectedAddressId || !canPay || !paymentMethod) return;
     // Synchronous re-entrancy guard. The disabled prop covers the common case,
     // but two clicks in the same tick both read the old `isPlacingOrder`.
     if (placingRef.current) return;
     placingRef.current = true;
     setIsPlacingOrder(true);
+    setPaymentError("");
 
     // One key per "pay" attempt, reused across a double click, a retry after a
     // timeout, a modal reopen and a full page refresh, so the backend returns
@@ -928,7 +953,7 @@ export default function CartPage() {
         deliveryAddressId: selectedAddressId,
         storefront: "angels",
         promoCode: appliedPromo ? appliedPromo.code : undefined,
-        paymentMethod: scheduled ? "RAZORPAY" : paymentMethod,
+        paymentMethod,
         idempotencyKey: key,
         ...(scheduled ? { scheduledDeliveryDate: deliveryDate, expectedTotalPaise: Math.round(orderTotal * 100) } : {}),
         // No deliveryWindow — the backend derives it from the IST clock.
@@ -1036,6 +1061,12 @@ export default function CartPage() {
       // retry replays the same conflict and the customer is stuck for good.
       const failure = err as { status?: number; data?: { code?: string; message?: string } };
       const status = failure?.status;
+      if (failure.data?.code === "CHECKOUT_PAYMENT_MODE_CHANGED") {
+        setPaymentError(failure.data.message || "Review the available payment methods and confirm again.");
+        void refreshDates();
+        finishPlacingOrder(false);
+        return;
+      }
       if (failure.data?.code === "DELIVERY_PINCODE_UNSUPPORTED") {
         const message = failure.data.message || "This pincode is outside the delivery area.";
         if (scheduled) {
@@ -1658,7 +1689,17 @@ export default function CartPage() {
           setUserPickedAddress(true);
           setSelectedAddressId(id);
         }}
-        paymentMethod={scheduled ? "RAZORPAY" : paymentMethod}
+        paymentMethod={paymentMethod}
+        paymentMethods={paymentMethods}
+        paymentNotice={availabilityFailed ? (
+          <Alert severity="error" sx={{ mb: 2 }} action={
+            <Button color="inherit" size="small" onClick={() => void refreshDates()}>Retry</Button>
+          }>Could not load the available payment methods.</Alert>
+        ) : paymentError ? (
+          <Alert severity="warning" sx={{ mb: 2 }}>{paymentError}</Alert>
+        ) : !paymentMode && loadingDates ? (
+          <Typography role="status" variant="body2" sx={{ mb: 2 }}>Loading payment methods…</Typography>
+        ) : undefined}
         scheduled={scheduled}
         nowCoverageError={coverageBlocked ? undefined : activeNowError}
         coverageNotice={selectedPincode && !activeNowError && (
@@ -1667,7 +1708,7 @@ export default function CartPage() {
           </Box>
         )}
         canPay={canPay}
-        timing={(availability?.enabled || requiresLater || scheduled) && (
+        timing={(availability?.enabled || availability?.hasLaterItems || requiresLater || scheduled) && (
           <Box sx={{ mb: 2.5 }}>
             <Typography variant="body2" sx={{ mb: 1, fontWeight: 700 }}>When do you need it?</Typography>
             <Box sx={{ display: "flex", gap: 1, mb: 1.5 }}>
@@ -1694,7 +1735,12 @@ export default function CartPage() {
                 ))}
               </TextField>
             ) : null}
-            {scheduled && selectedAddressId && !coverageBlocked && !loadingDates && !availability?.dates.length && (
+            {schedulingPaused && !activeHold && (
+              <Alert severity="info">{requiresLater
+                ? "Your cart includes items that require scheduled delivery. Scheduled bookings are temporarily paused."
+                : "Scheduled bookings are temporarily paused."}</Alert>
+            )}
+            {!schedulingPaused && scheduled && selectedAddressId && !coverageBlocked && !loadingDates && !availability?.dates.length && (
               <Alert severity="info">{availability?.unavailableLater.length
                 ? `${availability.unavailableLater.join(", ")} cannot use Later. Edit your cart or order those items separately.`
                 : availability?.reason || "There are no available delivery dates."}</Alert>
@@ -1705,7 +1751,10 @@ export default function CartPage() {
             {scheduleError && <Alert severity="error" sx={{ mt: 1 }}>{scheduleError}</Alert>}
           </Box>
         )}
-        onSelectPaymentMethod={setPaymentMethod}
+        onSelectPaymentMethod={(method) => {
+          setPreferredPaymentMethod(method);
+          setPaymentError("");
+        }}
         orderTotal={orderTotal}
         isPlacingOrder={isPlacingOrder}
       />

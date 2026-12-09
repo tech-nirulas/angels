@@ -186,4 +186,6 @@ sequenceDiagram
 
 The delivery confirmation dialog can quote available IST dates for the current cart and address. A preorder-only product or variant requires Later, and customers use Razorpay to confirm the booking. Product cards, variant selection and cart lines display the purchase restriction from the API. The cart checks catalogue availability for older guest lines without a saved policy, and My Orders displays the delivery date. The customer can request changes through the order support flow.
 
+The cart reads the current payment mode from `GET /order/scheduled-availability` on checkout open and while the dialog is open. Cash on Delivery only pauses new scheduled bookings. A customer with an active hold can still pay online before the hold expires.
+
 The desktop and mobile headers provide a pincode checker backed by Delivery Zones. Address entry and cart checkout show the same coverage status for the selected pincode. The chosen pincode is kept for the current browser tab, while checkout validates the actual delivery address on the server.

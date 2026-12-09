@@ -4,11 +4,16 @@ import { EndpointBuilder } from "@reduxjs/toolkit/query/react";
 
 type EndpointDefinitions = EndpointBuilder<any, any, any>;
 
+export type CheckoutPaymentMode = "BOTH" | "ONLINE_ONLY" | "COD_ONLY";
+export type CheckoutPaymentMethod = "RAZORPAY" | "COD";
+
 export interface ScheduledAvailability {
   enabled: boolean;
   dates: string[];
   requiresLater: string[];
   unavailableLater: string[];
+  hasLaterItems: boolean;
+  paymentMode: CheckoutPaymentMode;
   reason?: string;
   activeHold?: { date: string; idempotencyKey: string; grandTotal: number; deliveryFee: number; subtotal: number; gstAmount: number; promoDiscount: number; promoCode: string | null };
 }
@@ -29,7 +34,7 @@ export const orderEndpoints = (builder: EndpointDefinitions) => ({
       orderType: string;
       deliveryAddressId: string;
       promoCode?: string;
-      paymentMethod?: string;
+      paymentMethod?: CheckoutPaymentMethod;
       storefront?: "angels";
       scheduledDeliveryDate?: string;
       expectedTotalPaise?: number;
