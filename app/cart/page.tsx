@@ -356,6 +356,9 @@ function DeliveryConfirmModal({
                   component="label"
                   onClick={() => onSelectPaymentMethod("RAZORPAY")}
                   sx={{
+                    display: "block",
+                    position: "relative",
+                    height: "100%",
                     p: 1.5,
                     borderRadius: 2,
                     border: `2px solid ${paymentMethod === "RAZORPAY" ? theme.palette.primary.main : theme.palette.divider}`,
@@ -389,6 +392,9 @@ function DeliveryConfirmModal({
                   component="label"
                   onClick={() => onSelectPaymentMethod("COD")}
                   sx={{
+                    display: "block",
+                    position: "relative",
+                    height: "100%",
                     p: 1.5,
                     borderRadius: 2,
                     border: `2px solid ${paymentMethod === "COD" ? theme.palette.primary.main : theme.palette.divider}`,

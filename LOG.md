@@ -1,5 +1,9 @@
 # Angels Consumer Web App — Development Log
 
+## [2026-12-09] Bugfix: Payment Method Card Layout in Cart Checkout Dialog
+- **Cart Checkout Dialog (`app/cart/page.tsx`)**: Added `display: "block"`, `position: "relative"`, and `height: "100%"` to both `<Paper component="label">` payment method cards (`RAZORPAY` and `COD`). Because `<label>` defaults to `display: inline`, block `<Typography>` children had previously split the card border and background into fragmented inline boxes.
+- **Verification**: `npx tsc --noEmit` passed with 0 errors.
+
 ## [2026-12-04] Feature: Homepage Trending and Best Sellers Collections
 - Added Trending and Best Sellers sections after Featured on the home page. Both display up to eight active flagged products using the shared product cards, detail modal, loading placeholders, and cart interactions.
 - Added public product queries backed by `trending` and existing `bestSeller` flags; new Trending flag defaults to false through a Prisma migration.
