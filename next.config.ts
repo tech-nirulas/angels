@@ -5,6 +5,8 @@ const nextConfig: NextConfig = {
   transpilePackages: ["@aimk/permissions", "@aimk/image-spec"],
   /* config options here */
   images: {
+    loader: "custom",
+    loaderFile: "./utils/imageLoader.ts",
     // Next.js 16 changed the default to `[75]` and silently coerces any `quality`
     // prop outside this allowlist to the nearest permitted value. These three tiers
     // mirror IMAGE_QUALITY in utils/imageSpec.ts — keep them in sync.

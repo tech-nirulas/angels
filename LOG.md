@@ -1,6 +1,11 @@
 # Angels Consumer Web App — Development Log
 
+## [2026-12-09] Feature: Custom Self-Hosted Image Loader
+- **Next.js Image Loader (`utils/imageLoader.ts`, `next.config.ts`)**: Replaced `unoptimized: true` with a custom `loaderFile` (`./utils/imageLoader.ts`) that routes `cdn.angelsinmykitchen.in` / SeaweedFS media through `aimk_backend`'s `GET /media/optimize` endpoint (`webp` + responsive width/quality + immutable caching), eliminating Vercel `/_next/image` quota 402 errors while preserving responsive image sizing.
+- **Verification**: `npx tsc --noEmit` passed with 0 errors.
+
 ## [2026-12-09] Bugfix: Item Images in Cart and My Orders
+- **Vercel Image Optimization Quota (`next.config.ts`)**: Set `images.unoptimized: true` because uncached `/_next/image` requests in production were returning `HTTP 402 OPTIMIZED_IMAGE_REQUEST_PAYMENT_REQUIRED`. Images now load directly from `cdn.angelsinmykitchen.in`.
 - **Image URL Resolution (`utils/imageUtils.ts`)**: Added `resolveMediaUrl` and `getOrderItemImageUrl` helpers that prefer full `media.url` (e.g., `https://cdn.angelsinmykitchen.in/...`) and fall back to normalized `MEDIA_BASE_URL` + `key`/`productSnapshot.image`.
 - **Cart & My Orders (`app/cart/page.tsx`, `app/orders/page.tsx`, `app/orders/[id]/page.tsx`)**: Replaced raw `MEDIA_BASE_URL + key` concatenation with `getImageUrl(item.product)` in Cart and `getOrderItemImageUrl(item)` in My Orders list and order detail views.
 - **Verification**: `npx tsc --noEmit` passed with 0 errors.
